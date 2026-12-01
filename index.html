@@ -248,7 +248,7 @@ document.addEventListener("click", async (ev) => {
     const [pid, cid] = t.dataset.vender.split("|");
     const r = await sb.from("pedidos").insert({ tenant_id: S.tenant, produto_id: pid, canal_id: cid, quantidade: 1 }).select();
     const c = S.canais.find((x) => x.id === cid);
-    resposta("INSERT em pedidos (venda no " + (c ? c.nome : "canal") + ")", r);
+    resposta("INSERT em pedidos (venda em " + (c ? c.nome : "um canal") + ")", r);
     flashId = pid; await carregar(); return;
   }
   if (t.dataset.repor) {
