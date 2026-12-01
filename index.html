@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estoque multicanal · demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: painel de operação, sóbrio, direto.
+   IDEA: a mesa de controle de um galpão: estoque central no meio, canais em volta.
+   PICTURE: a tabela de estoque por canal, com o status de cada anúncio.
+   COLOUR and TYPE: branco, tinta #101418, amarelo #ffd84a só no número que importa; Manrope.
+   LAYOUT: números-chave no topo, tabela, depois fila, log, canais e segurança. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6470,#9aa3ad);
+--line:light-dark(#e3e6ea,#262c33);--panel:light-dark(#f6f7f9,#161b21);--y:#ffd84a;--ok:#1f9d55;--warn:#d99a00;--bad:#d64545}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:20px max(4vw,14px)}
+header.band{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+h1{font-size:22px;line-height:1.1;margin:0;font-weight:800}
+h2{font-size:16px;margin:0 0 10px;font-weight:700}
+.sub{color:var(--mut);font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;padding:10px 14px;font:600 14px Manrope,sans-serif;color:var(--ink);cursor:pointer;min-height:44px}
+.seg button.on{background:var(--ink);color:var(--bg)}
+button.b{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 12px;font:600 13px Manrope,sans-serif;cursor:pointer;min-height:36px}
+button.b:hover{border-color:var(--ink)}button.b.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+label.tg{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font-size:clamp(24px,3.4vw,34px);line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi.hl{background:var(--y);border-color:var(--y);color:#101418}.kpi.hl .sub{color:#3d3a2a}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:12px;color:var(--mut);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right}
+.sku{font-size:12px;color:var(--mut)}
+.cel{display:flex;gap:8px;align-items:center;justify-content:flex-end;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.d-sincronizado{background:var(--ok)}.d-pendente{background:var(--warn)}.d-erro{background:var(--bad)}
+.alvo{font-size:12px;color:var(--mut)}
+.mini{border:1px solid var(--line);background:none;color:var(--ink);border-radius:6px;font:600 12px Manrope,sans-serif;padding:4px 7px;cursor:pointer}
+.mini:hover{border-color:var(--ink)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel)}
+.list{max-height:330px;overflow:auto;font-size:13px}
+.list div{padding:7px 0;border-bottom:1px solid var(--line)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;border:1px solid var(--line)}
+.t-pendente{color:var(--warn)}.t-processando{color:#3b82f6}.t-sucesso{color:var(--ok)}.t-erro{color:var(--bad)}.t-morto{background:var(--bad);color:#fff;border-color:var(--bad)}
+.l-aviso{color:var(--warn)}.l-erro{color:var(--bad)}
+.canal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+input[type=range]{width:100%}
+.resp{font:13px/1.45 ui-monospace,Menlo,monospace;background:var(--ink);color:var(--bg);border-radius:10px;padding:12px 14px;white-space:pre-wrap;min-height:48px}
+.sec{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.note{font-size:12px;color:var(--mut)}
+dialog{border:1px solid var(--line);border-radius:14px;max-width:560px;width:calc(100% - 28px);background:var(--bg);color:var(--ink);padding:20px}
+dialog::backdrop{background:#0008}
+.stack-m td::before{content:none}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.tbl{overflow-x:auto}table.prod{min-width:640px}}
+@media(prefers-reduced-motion:no-preference){tr.flash td{animation:fl 1.2s ease}@keyframes fl{from{background:#ffd84a55}to{background:transparent}}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div>
+    <h1>Estoque multicanal</h1>
+    <div class="sub" id="loja">Conectando ao Supabase…</div>
+  </div>
+  <div class="tools">
+    <div class="seg" id="papeis" role="group" aria-label="Papel do usuário">
+      <button data-p="dono">Dono</button><button data-p="operador">Operador</button><button data-p="visualizador">Visualizador</button>
+    </div>
+    <button class="b pri" id="processar">Processar fila agora</button>
+    <label class="tg"><input type="checkbox" id="auto" checked> Worker automático</label>
+  </div>
+</header>
+
+<section class="band">
+  <div class="kpis">
+    <div class="kpi hl"><span class="sub">Anúncios fora de sincronia</span><b id="k-fora">–</b></div>
+    <div class="kpi"><span class="sub">Estoque central (unidades)</span><b id="k-est">–</b></div>
+    <div class="kpi"><span class="sub">Jobs na fila</span><b id="k-fila">–</b></div>
+    <div class="kpi"><span class="sub">Pedidos registrados</span><b id="k-ped">–</b></div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <h2>Estoque por canal</h2>
+  <p class="note" style="margin:-4px 0 10px">Cada célula mostra o que o canal está exibindo agora. Bolinha verde: sincronizado. Amarela: job na fila. Vermelha: falhou, aguardando nova tentativa.</p>
+  <div class="tbl"><table class="prod"><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
+</section>
+
+<section class="band grid2">
+  <div class="card"><h2>Fila de sincronização</h2><div class="list" id="fila"></div></div>
+  <div class="card"><h2>Log do worker</h2><div class="list" id="log"></div></div>
+</section>
+
+<section class="band grid2" style="padding-top:0">
+  <div class="card">
+    <h2>Canais</h2>
+    <p class="note">A taxa de falha simula a instabilidade da API de cada marketplace. Só o dono altera.</p>
+    <div id="canais"></div>
+  </div>
+  <div class="card">
+    <h2>Teste de segurança</h2>
+    <p class="note">Cada botão tenta algo que o banco deve barrar. A resposta abaixo vem direto do Postgres.</p>
+    <div class="sec">
+      <button class="b" id="s-outra">Ler produtos da Outra Loja</button>
+      <button class="b" id="s-sku">Alterar SKU (coluna sem GRANT)</button>
+      <button class="b" id="s-fila">Marcar job como sucesso na mão</button>
+      <button class="b" id="s-preco">Alterar preço</button>
+    </div>
+    <div class="resp" id="resp">Resposta do banco aparece aqui.</div>
+  </div>
+</section>
+
+<footer class="band note">Demo construída para apresentação. Mercado Livre e Shopee são simulados dentro da Edge Function <code>sync-worker</code>; banco, RLS, grants, triggers e fila são reais, rodando no Supabase.</footer>
+
+<dialog id="ia">
+  <h2 id="ia-t">IA para anúncios (conceito)</h2>
+  <p class="note">Simulação: nesta etapa entraria uma chamada a um LLM com os dados do produto e as regras de cada canal. Abaixo, o que ela devolveria.</p>
+  <div id="ia-c"></div>
+  <p style="text-align:right;margin:14px 0 0"><button class="b pri" id="ia-x">Fechar</button></p>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SUPABASE_URL = "https://bkcvqrjrqghlvfwdurdy.supabase.co";
+const SUPABASE_KEY = "sb_publishable_SpGMUbAJR9YuOurhXlsD8w_YNdawBep";
+const OUTRA_LOJA = "00000000-0000-0000-0000-0000000000aa";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const brl = (v) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const hora = (t) => new Date(t).toLocaleTimeString("pt-BR");
+let S = { papel: "dono", tenant: null, canais: [], produtos: [], anuncios: [], jobs: [], logs: [], pedidos: 0 };
+let flashId = null;
+
+function resposta(titulo, r) {
+  const e = r && r.error;
+  const linhas = r && Array.isArray(r.data) ? r.data.length : null;
+  let txt = titulo + "\n";
+  if (e) txt += "ERRO " + (e.code || "") + ": " + e.message;
+  else if (linhas !== null) txt += "OK · " + linhas + " linha(s) retornada(s)" + (linhas === 0 ? "  ← RLS filtrou as linhas" : "");
+  else txt += "OK";
+  $("resp").textContent = txt;
+}
+
+async function entrar() {
+  let { data: { session } } = await sb.auth.getSession();
+  if (!session) {
+    const r = await sb.auth.signInAnonymously();
+    if (r.error) { $("loja").textContent = "Falha no login anônimo: " + r.error.message; return false; }
+  }
+  const r = await sb.rpc("iniciar_demo", { p_papel: "dono" });
+  if (r.error) { $("loja").textContent = "Erro ao criar a loja: " + r.error.message; return false; }
+  S.tenant = r.data;
+  return true;
+}
+
+async function carregar() {
+  const [t, m, c, p, a, j, l, pd] = await Promise.all([
+    sb.from("tenants").select("nome").single(),
+    sb.from("memberships").select("papel").eq("tenant_id", S.tenant).single(),
+    sb.from("canais").select("*").order("nome"),
+    sb.from("produtos").select("*").order("sku"),
+    sb.from("anuncios").select("*"),
+    sb.from("sync_jobs").select("*").order("id", { ascending: false }).limit(25),
+    sb.from("sync_logs").select("*").order("id", { ascending: false }).limit(30),
+    sb.from("pedidos").select("id", { count: "exact", head: true }),
+  ]);
+  if (t.data) $("loja").textContent = t.data.nome + " · tenant " + S.tenant.slice(0, 8) + "…";
+  if (m.data) S.papel = m.data.papel;
+  S.canais = c.data || []; S.produtos = p.data || []; S.anuncios = a.data || [];
+  S.jobs = j.data || []; S.logs = l.data || []; S.pedidos = pd.count || 0;
+  desenhar();
+}
+
+function desenhar() {
+  document.querySelectorAll("#papeis button").forEach((b) => b.classList.toggle("on", b.dataset.p === S.papel));
+  const fora = S.anuncios.filter((a) => a.status !== "sincronizado").length;
+  $("k-fora").textContent = fora + " / " + S.anuncios.length;
+  $("k-est").textContent = S.produtos.reduce((s, p) => s + p.estoque, 0);
+  $("k-fila").textContent = S.jobs.filter((j) => ["pendente", "erro", "processando"].includes(j.status)).length;
+  $("k-ped").textContent = S.pedidos;
+
+  $("thead").innerHTML = "<th>Produto</th><th class='n'>Preço</th><th class='n'>Estoque central</th>" +
+    S.canais.map((c) => "<th class='n'>" + esc(c.nome) + (c.ativo ? "" : " (off)") + "</th>").join("") + "<th></th>";
+
+  $("tbody").innerHTML = S.produtos.map((p) => {
+    const cels = S.canais.map((c) => {
+      const a = S.anuncios.find((x) => x.produto_id === p.id && x.canal_id === c.id);
+      if (!a) return "<td></td>";
+      const alvo = a.estoque_publicado !== p.estoque ? "<span class='alvo'>→ " + p.estoque + "</span>" : "";
+      return "<td><div class='cel'><span class='dot d-" + esc(a.status) + "' title='" + esc(a.status) + "'></span>" +
+        "<b>" + a.estoque_publicado + "</b>" + alvo +
+        "<button class='mini' data-vender='" + p.id + "|" + c.id + "' title='Simular venda de 1 unidade neste canal'>vender 1</button></div></td>";
+    }).join("");
+    return "<tr id='r-" + p.id + "'" + (flashId === p.id ? " class='flash'" : "") + "><td><b>" + esc(p.nome) + "</b><div class='sku'>" + esc(p.sku) + "</div></td>" +
+      "<td class='n'>" + brl(p.preco) + "</td><td class='n'><b>" + p.estoque + "</b></td>" + cels +
+      "<td><div class='cel'><button class='mini' data-repor='" + p.id + "'>+5</button><button class='mini' data-ia='" + p.id + "'>IA</button></div></td></tr>";
+  }).join("");
+  flashId = null;
+
+  const nomeAnuncio = (id) => {
+    const a = S.anuncios.find((x) => x.id === id); if (!a) return "";
+    const p = S.produtos.find((x) => x.id === a.produto_id); const c = S.canais.find((x) => x.id === a.canal_id);
+    return (c ? c.nome : "") + " · " + (p ? p.sku : "");
+  };
+  $("fila").innerHTML = S.jobs.length ? S.jobs.map((j) =>
+    "<div><span class='tag t-" + esc(j.status) + "'>" + esc(j.status) + "</span> #" + j.id + " " + esc(nomeAnuncio(j.anuncio_id)) +
+    " → " + j.estoque_alvo + " <span class='note'>tent. " + j.tentativas + "/" + j.max_tentativas +
+    (j.status === "erro" ? " · próxima " + hora(j.proxima_tentativa) : "") + "</span>" +
+    (j.ultimo_erro ? "<div class='note'>" + esc(j.ultimo_erro) + "</div>" : "") +
+    (j.status === "morto" ? " <button class='mini' data-reproc='" + j.id + "'>reprocessar</button>" : "") + "</div>").join("")
+    : "<div class='note'>Fila vazia. Simule uma venda na tabela.</div>";
+
+  $("log").innerHTML = S.logs.length ? S.logs.map((l) =>
+    "<div class='l-" + esc(l.nivel) + "'><span class='note'>" + hora(l.criado_em) + "</span> " + esc(l.mensagem) + "</div>").join("")
+    : "<div class='note'>Sem eventos ainda.</div>";
+
+  $("canais").innerHTML = S.canais.map((c) =>
+    "<div class='canal'><div><b>" + esc(c.nome) + "</b><div class='note'>falha simulada: " + Math.round(c.taxa_falha * 100) + "%</div>" +
+    "<input type='range' min='0' max='100' step='5' value='" + Math.round(c.taxa_falha * 100) + "' data-taxa='" + c.id + "' aria-label='Taxa de falha " + esc(c.nome) + "'></div>" +
+    "<label class='tg'><input type='checkbox' data-ativo='" + c.id + "'" + (c.ativo ? " checked" : "") + "> ativo</label></div>").join("");
+}
+
+async function rodarWorker() {
+  const r = await sb.functions.invoke("sync-worker", { method: "POST" });
+  if (r.error) resposta("Edge Function sync-worker", { error: { message: r.error.message } });
+  await carregar();
+}
+
+document.addEventListener("click", async (ev) => {
+  const t = ev.target.closest("button"); if (!t) return;
+  if (t.dataset.p) {
+    const r = await sb.rpc("demo_trocar_papel", { p_papel: t.dataset.p });
+    resposta("Trocar papel para " + t.dataset.p, r); await carregar(); return;
+  }
+  if (t.dataset.vender) {
+    const [pid, cid] = t.dataset.vender.split("|");
+    const r = await sb.from("pedidos").insert({ tenant_id: S.tenant, produto_id: pid, canal_id: cid, quantidade: 1 }).select();
+    const c = S.canais.find((x) => x.id === cid);
+    resposta("INSERT em pedidos (venda no " + (c ? c.nome : "canal") + ")", r);
+    flashId = pid; await carregar(); return;
+  }
+  if (t.dataset.repor) {
+    const p = S.produtos.find((x) => x.id === t.dataset.repor);
+    const r = await sb.from("produtos").update({ estoque: p.estoque + 5 }).eq("id", p.id).select();
+    resposta("UPDATE produtos set estoque = " + (p.estoque + 5) + " (reposição)", r);
+    flashId = p.id; await carregar(); return;
+  }
+  if (t.dataset.reproc) { const r = await sb.rpc("reprocessar_job", { p_job: Number(t.dataset.reproc) }); resposta("reprocessar_job(" + t.dataset.reproc + ")", r); await carregar(); return; }
+  if (t.dataset.ia) { abrirIA(t.dataset.ia); return; }
+});
+
+document.addEventListener("change", async (ev) => {
+  const t = ev.target;
+  if (t.dataset.taxa) { const r = await sb.from("canais").update({ taxa_falha: Number(t.value) / 100 }).eq("id", t.dataset.taxa).select(); resposta("UPDATE canais set taxa_falha", r); await carregar(); }
+  if (t.dataset.ativo) { const r = await sb.from("canais").update({ ativo: t.checked }).eq("id", t.dataset.ativo).select(); resposta("UPDATE canais set ativo = " + t.checked, r); await carregar(); }
+});
+
+$("processar").onclick = rodarWorker;
+$("s-outra").onclick = async () => resposta("SELECT * FROM produtos WHERE tenant_id = 'Outra Loja'", await sb.from("produtos").select("*").eq("tenant_id", OUTRA_LOJA));
+$("s-sku").onclick = async () => resposta("UPDATE produtos SET sku = 'X'", await sb.from("produtos").update({ sku: "X" }).eq("tenant_id", S.tenant).select());
+$("s-fila").onclick = async () => resposta("UPDATE sync_jobs SET status = 'sucesso'", await sb.from("sync_jobs").update({ status: "sucesso" }).eq("tenant_id", S.tenant).select());
+$("s-preco").onclick = async () => {
+  const p = S.produtos[0]; if (!p) return;
+  resposta("UPDATE produtos SET preco = " + (Number(p.preco) + 1).toFixed(2) + " como " + S.papel, await sb.from("produtos").update({ preco: Number(p.preco) + 1 }).eq("id", p.id).select());
+  await carregar();
+};
+
+function abrirIA(pid) {
+  const p = S.produtos.find((x) => x.id === pid); if (!p) return;
+  const base = p.nome.replace(/"/g, " polegadas");
+  const ml = (base + " Original Envio Imediato").slice(0, 60);
+  const sh = (base + " | Pronta Entrega | Garantia").slice(0, 100);
+  $("ia-t").textContent = "IA para anúncios · " + p.sku;
+  $("ia-c").innerHTML =
+    "<p><b>Título Mercado Livre</b> <span class='note'>(limite 60 caracteres)</span><br>" + esc(ml) + "</p>" +
+    "<p><b>Título Shopee</b> <span class='note'>(limite 100)</span><br>" + esc(sh) + "</p>" +
+    "<p><b>Descrição sugerida</b><br>" + esc(base) + " com envio no mesmo dia útil. Produto novo, com nota fiscal e garantia. Estoque sincronizado em todos os canais.</p>" +
+    "<p><b>Alertas</b><br>" + (p.estoque <= 5 ? "Estoque baixo (" + p.estoque + " un.): sugerir reposição antes de impulsionar o anúncio." : "Estoque saudável (" + p.estoque + " un.).") + "</p>";
+  $("ia").showModal();
+}
+$("ia-x").onclick = () => $("ia").close();
+
+(async () => {
+  if (!(await entrar())) return;
+  await carregar();
+  setInterval(carregar, 4000);
+  setInterval(() => { if ($("auto").checked) rodarWorker(); }, 7000);
+})();
+}
+</script>
+</body>
+</html>
