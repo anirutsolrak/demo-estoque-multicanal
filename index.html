@@ -62,7 +62,21 @@ dialog{border:1px solid var(--line);border-radius:14px;max-width:560px;width:cal
 dialog::backdrop{background:#0008}
 .stack-m td::before{content:none}
 @media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){.tbl{overflow-x:auto}table.prod{min-width:640px}}
+@media(max-width:640px){
+  .band{padding:16px 12px}h1{font-size:20px}
+  header.band .tools{width:100%}.seg{width:100%}.seg button{flex:1;padding:10px 6px}
+  #processar{flex:1}
+  .kpi{padding:10px 12px}
+  table.prod thead{display:none}
+  table.prod tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  table.prod td{border:0;padding:4px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  table.prod td:first-child{grid-column:1/-1}
+  table.prod td[data-l]::before{content:attr(data-l);font-size:12px;color:var(--mut)}
+  table.prod td:last-child{grid-column:1/-1;justify-content:flex-end}
+  table.prod td.canal-td{grid-column:1/-1}
+  .mini{padding:8px 10px;font-size:13px}
+  .sec .b{flex:1 1 45%}
+}
 @media(prefers-reduced-motion:no-preference){tr.flash td{animation:fl 1.2s ease}@keyframes fl{from{background:#ffd84a55}to{background:transparent}}}
 </style>
 </head>
@@ -199,12 +213,12 @@ function desenhar() {
       const a = S.anuncios.find((x) => x.produto_id === p.id && x.canal_id === c.id);
       if (!a) return "<td></td>";
       const alvo = a.estoque_publicado !== p.estoque ? "<span class='alvo'>→ " + p.estoque + "</span>" : "";
-      return "<td><div class='cel'><span class='dot d-" + esc(a.status) + "' title='" + esc(a.status) + "'></span>" +
+      return "<td class='canal-td' data-l='" + esc(c.nome) + "'><div class='cel'><span class='dot d-" + esc(a.status) + "' title='" + esc(a.status) + "'></span>" +
         "<b>" + a.estoque_publicado + "</b>" + alvo +
         "<button class='mini' data-vender='" + p.id + "|" + c.id + "' title='Simular venda de 1 unidade neste canal'>vender 1</button></div></td>";
     }).join("");
     return "<tr id='r-" + p.id + "'" + (flashId === p.id ? " class='flash'" : "") + "><td><b>" + esc(p.nome) + "</b><div class='sku'>" + esc(p.sku) + "</div></td>" +
-      "<td class='n'>" + brl(p.preco) + "</td><td class='n'><b>" + p.estoque + "</b></td>" + cels +
+      "<td class='n' data-l='Preço'>" + brl(p.preco) + "</td><td class='n' data-l='Estoque central'><b>" + p.estoque + "</b></td>" + cels +
       "<td><div class='cel'><button class='mini' data-repor='" + p.id + "'>+5</button><button class='mini' data-ia='" + p.id + "'>IA</button></div></td></tr>";
   }).join("");
   flashId = null;
